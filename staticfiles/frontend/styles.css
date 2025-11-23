@@ -1,0 +1,418 @@
+/* Variables personalizadas */
+:root {
+    --primary: #004AAD;
+    --secondary: #6c757d;
+    --success: #198754;
+    --info: #0dcaf0;
+    --warning: #ffc107;
+    --danger: #dc3545;
+    --light: #f8f9fa;
+    --dark: #212529;
+
+    /* Colores fijos */
+    --bg-color: #ffffff;
+    --text-color: #212529;
+    --border-color: #dee2e6;
+    --shadow-color: rgba(0, 0, 0, 0.1);
+    --transition: all 0.3s ease;
+
+    /* Fuentes */
+    --font-family: 'Inter', system-ui, -apple-system, sans-serif;
+}
+
+/* Estilos generales */
+body {
+    font-family: var(--font-family);
+    background-color: var(--bg-color);
+    color: var(--text-color);
+    transition: var(--transition);
+}
+
+/* Navegación */
+.navbar {
+    background-color: var(--bg-color);
+    box-shadow: 0 2px 4px var(--shadow-color);
+    transition: var(--transition);
+}
+
+.navbar-brand {
+    font-weight: 700;
+    font-size: 1.5rem;
+    color: var(--primary);
+}
+
+.navbar-brand img {
+    transition: var(--transition);
+}
+
+
+
+.nav-link {
+    position: relative;
+    transition: var(--transition);
+}
+
+.nav-link:after {
+    content: '';
+    position: absolute;
+    width: 0;
+    height: 2px;
+    bottom: 0;
+    left: 50%;
+    background-color: var(--primary);
+    transition: var(--transition);
+    transform: translateX(-50%);
+}
+
+.nav-link:hover:after {
+    width: 100%;
+}
+
+/* Cards y contenedores */
+.card {
+    border: none;
+    background-color: var(--bg-color);
+    box-shadow: 0 4px 6px var(--shadow-color);
+    transition: var(--transition);
+}
+
+.card:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 6px 12px var(--shadow-color);
+}
+
+/* Lists */
+.list-group-item {
+    background-color: var(--bg-color);
+    border-left: 4px solid transparent;
+    transition: var(--transition);
+}
+
+.list-group-item:hover {
+    border-left-color: var(--primary);
+    background-color: var(--light);
+}
+
+.list-group-item a {
+    text-decoration: none;
+    color: inherit;
+}
+
+/* Maps */
+#mainMap, #map {
+    border-radius: 8px;
+    box-shadow: 0 4px 6px var(--shadow-color);
+    min-height: 400px;
+    z-index: 1;
+}
+
+/* Marcadores personalizados */
+.bus-marker {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: none;
+    border: none;
+}
+
+.bus-marker i {
+    filter: drop-shadow(2px 2px 2px rgba(0,0,0,0.3));
+}
+
+.stop-marker {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: none;
+    border: none;
+}
+
+.stop-marker i {
+    filter: drop-shadow(1px 1px 1px rgba(0,0,0,0.3));
+}
+
+/* Contenedores de scroll */
+.scrollable-container {
+    max-height: 400px;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--primary) transparent;
+}
+
+.scrollable-container::-webkit-scrollbar {
+    width: 6px;
+}
+
+.scrollable-container::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.scrollable-container::-webkit-scrollbar-thumb {
+    background-color: var(--primary);
+    border-radius: 3px;
+}
+
+
+
+/* Botones */
+.btn {
+    transition: var(--transition);
+}
+
+.btn:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 2px 4px var(--shadow-color);
+}
+
+/* Toast personalizado */
+.toast {
+    background-color: var(--bg-color);
+    border: 1px solid var(--border-color);
+    box-shadow: 0 4px 6px var(--shadow-color);
+}
+
+.toast-header {
+    background-color: var(--bg-color);
+    border-bottom: 1px solid var(--border-color);
+    color: var(--text-color);
+}
+
+/* Formularios */
+.form-control {
+    border: 1px solid var(--border-color);
+    background-color: var(--bg-color);
+    color: var(--text-color);
+    transition: var(--transition);
+}
+
+.form-control:focus {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 0.25rem rgba(0, 74, 173, 0.25);
+}
+
+/* Tablas */
+.table {
+    color: var(--text-color);
+    border-color: var(--border-color);
+}
+
+.table th,
+.table td {
+    border-color: var(--border-color);
+}
+
+/* Gradientes */
+.bg-gradient-primary {
+    background: linear-gradient(135deg, var(--primary) 0%, #0056b3 100%);
+}
+
+.bg-gradient-secondary {
+    background: linear-gradient(135deg, var(--secondary) 0%, #6c757d 100%);
+}
+
+.bg-gradient-success {
+    background: linear-gradient(135deg, var(--success) 0%, #157347 100%);
+}
+
+.card-gradient {
+    background: linear-gradient(135deg, rgba(0, 74, 173, 0.9) 0%, rgba(0, 86, 179, 0.9) 100%);
+    border: none;
+    box-shadow: 0 8px 25px rgba(0, 74, 173, 0.3);
+}
+
+/* Cards Modernos */
+.card-modern {
+    border: none;
+    border-radius: 15px;
+    box-shadow: 0 8px 25px rgba(0, 0, 0, 0.1);
+    overflow: hidden;
+    transition: all 0.3s ease;
+}
+
+.card-modern:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 12px 35px rgba(0, 0, 0, 0.15);
+}
+
+/* Breadcrumb Moderno */
+.breadcrumb-modern {
+    background: linear-gradient(135deg, rgba(248, 249, 250, 0.8) 0%, rgba(233, 236, 239, 0.8) 100%);
+    border-radius: 10px;
+    padding: 0.75rem 1rem;
+    border: 1px solid rgba(222, 226, 230, 0.5);
+}
+
+.breadcrumb-modern .breadcrumb-item a {
+    color: var(--primary);
+    text-decoration: none;
+    transition: color 0.3s ease;
+}
+
+.breadcrumb-modern .breadcrumb-item a:hover {
+    color: #0056b3;
+}
+
+/* Tarjetas de Estadísticas */
+.stat-card {
+    background: var(--bg-color);
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+    padding: 1rem;
+    text-align: center;
+    transition: all 0.3s ease;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+}
+
+.stat-card:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 6px 15px rgba(0, 0, 0, 0.1);
+}
+
+.stat-primary {
+    border-left: 4px solid var(--primary);
+}
+
+.stat-success {
+    border-left: 4px solid var(--success);
+}
+
+.stat-warning {
+    border-left: 4px solid var(--warning);
+}
+
+.stat-info {
+    border-left: 4px solid var(--info);
+}
+
+.stat-icon {
+    font-size: 1.5rem;
+    margin-bottom: 0.5rem;
+    opacity: 0.8;
+}
+
+.stat-number {
+    font-size: 1.75rem;
+    font-weight: 700;
+    margin-bottom: 0.25rem;
+}
+
+.stat-label {
+    font-size: 0.875rem;
+    color: var(--text-color);
+    opacity: 0.7;
+}
+
+/* Números de Paradas */
+.stop-number {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, var(--primary) 0%, #0056b3 100%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 4px 8px rgba(0, 74, 173, 0.3);
+}
+
+.stop-number-text {
+    color: white;
+    font-weight: 700;
+    font-size: 1rem;
+}
+
+/* Iconos de Buses */
+.bus-icon {
+    width: 40px;
+    height: 40px;
+    border-radius: 10px;
+    background: linear-gradient(135deg, var(--success) 0%, #157347 100%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 4px 8px rgba(25, 135, 84, 0.3);
+}
+
+/* Badges Modernos */
+.badge-modern {
+    border-radius: 20px;
+    padding: 0.375rem 0.75rem;
+    font-weight: 600;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+}
+
+/* Botones Modernos */
+.btn-modern {
+    border-radius: 10px;
+    padding: 0.5rem 1rem;
+    font-weight: 600;
+    transition: all 0.3s ease;
+    border: none;
+}
+
+.btn-modern:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+}
+
+/* Items de Lista Modernos */
+.list-item-modern {
+    transition: all 0.3s ease;
+    border-left: 4px solid transparent;
+}
+
+.list-item-modern:hover {
+    background: linear-gradient(90deg, rgba(0, 74, 173, 0.05) 0%, transparent 100%);
+    border-left-color: var(--primary);
+    transform: translateX(5px);
+}
+
+/* Mapa Mejorado */
+.map-enhanced {
+    box-shadow: inset 0 0 20px rgba(0, 0, 0, 0.1);
+    border: 2px solid rgba(255, 255, 255, 0.2);
+}
+
+/* Animaciones Mejoradas */
+.fade-in {
+    animation: fadeInUp 0.6s ease forwards;
+}
+
+@keyframes fadeInUp {
+    from {
+        opacity: 0;
+        transform: translateY(30px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+/* Animación de pulso para elementos activos */
+@keyframes pulse {
+    0% { transform: scale(1); }
+    50% { transform: scale(1.05); }
+    100% { transform: scale(1); }
+}
+
+.bus-icon.active {
+    animation: pulse 2s infinite;
+}
+
+/* Responsive */
+@media (max-width: 768px) {
+    .navbar-brand img {
+        height: 30px;
+    }
+    
+    .card {
+        margin-bottom: 1rem;
+    }
+    
+    #map {
+        min-height: 300px;
+    }
+}

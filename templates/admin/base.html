@@ -1,0 +1,13 @@
+{% extends "admin/base.html" %}
+{% load static %}
+
+{# Plantilla base neutral para el admin.
+   No oculta elementos globales ni redefine bloques críticos.
+   Mantén las personalizaciones en admin/index.html (portada) y CSS específicos si lo deseas. #}
+
+{% block extrastyle %}
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+{% endblock %}
+
+{# Dejamos que el admin nativo pinte el contenido por defecto #}
+{% block content %}{{ block.super }}{% endblock %}

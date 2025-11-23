@@ -1,0 +1,19 @@
+{% extends 'frontend/base.html' %}
+{% block title %}Buses - Unibus{% endblock %}
+{% block content %}
+<h1>Buses</h1>
+<div class="row">
+  {% for bus in buses %}
+    <div class="col-md-4 mb-3">
+      <div class="card">
+        <div class="card-body">
+          <h5 class="card-title"><a href="{% url 'frontend:bus_detail' bus.pk %}">{{ bus.placa }}</a></h5>
+          <p class="card-text">Capacidad: {{ bus.capacidad }}<br>Ruta: {{ bus.ruta_actual }}</p>
+        </div>
+      </div>
+    </div>
+  {% empty %}
+    <p>No hay buses.</p>
+  {% endfor %}
+</div>
+{% endblock %}

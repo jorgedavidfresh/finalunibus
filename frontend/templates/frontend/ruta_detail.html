@@ -1,0 +1,565 @@
+{% extends 'frontend/base.html' %}
+{% load static %}
+
+{% block title %}{{ ruta.nombre_ruta }} - Unibus{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4" data-ruta-id="{{ ruta.id }}">
+    <!-- Breadcrumb Mejorado -->
+    <nav aria-label="breadcrumb" class="mb-4 fade-in">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item">
+                <a href="{% url 'frontend:index' %}">
+                    <i class="bi bi-house-door-fill"></i>
+                </a>
+            </li>
+            <li class="breadcrumb-item">
+                <a href="{% url 'frontend:ruta_list' %}">Rutas</a>
+            </li>
+            <li class="breadcrumb-item active" aria-current="page">{{ ruta.nombre_ruta }}</li>
+        </ol>
+    </nav>
+
+    <div class="row">
+        <!-- Mapa Principal Mejorado -->
+        <div class="col-lg-8 mb-4 fade-in">
+            <div class="card h-100">
+                <div class="card-header bg-primary text-white py-3">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <h2 class="h5 mb-0 fw-bold">
+                            <i class="bi bi-geo-alt-fill me-2"></i>
+                            Mapa de la Ruta
+                        </h2>
+                        {% if request.user.is_staff %}
+                        <button class="btn btn-light btn-sm" id="addStopBtn" title="Añadir nueva parada">
+                            <i class="bi bi-plus-circle-fill me-1"></i>Añadir Parada
+                        </button>
+                        {% endif %}
+                    </div>
+                </div>
+                <div class="card-body p-0">
+                    <div id="map" style="height: 600px;" class="rounded-3"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Panel Lateral Mejorado -->
+        <div class="col-lg-4">
+            <!-- Información de la Ruta Mejorada -->
+            <div class="card mb-4 fade-in">
+                <div class="card-header bg-primary text-white py-3">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <h1 class="h4 mb-0 fw-bold">
+                            <i class="bi bi-map-fill me-2"></i>
+                            {{ ruta.nombre_ruta }}
+                        </h1>
+                        <span class="badge bg-success">
+                            <i class="bi bi-check-circle-fill me-1"></i>Activa
+                        </span>
+                    </div>
+                </div>
+                    <p class="card-text mb-4 text-muted">{{ ruta.descripcion|default:'Sin descripción disponible' }}</p>
+
+                    <div class="row g-3 mb-4">
+                        <div class="col-6">
+                            <div class="stat-card stat-primary">
+                                <div class="stat-icon">
+                                    <i class="bi bi-geo-alt-fill"></i>
+                                </div>
+                                <div class="stat-content">
+                                    <div class="stat-number">{{ paradas|length }}</div>
+                                    <div class="stat-label">Paradas</div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-6">
+                            <div class="stat-card stat-success">
+                                <div class="stat-icon">
+                                    <i class="bi bi-bus-front-fill"></i>
+                                </div>
+                                <div class="stat-content">
+                                    <div class="stat-number">{{ buses|length }}</div>
+                                    <div class="stat-label">Buses</div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-6">
+                            <div class="stat-card stat-warning">
+                                <div class="stat-icon">
+                                    <i class="bi bi-clock-fill"></i>
+                                </div>
+                                <div class="stat-content">
+                                    <div class="stat-number">30</div>
+                                    <div class="stat-label">Minutos</div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-6">
+                            <div class="stat-card stat-info">
+                                <div class="stat-icon">
+                                    <i class="bi bi-signpost-split-fill"></i>
+                                </div>
+                                <div class="stat-content">
+                                    <div class="stat-number">5</div>
+                                    <div class="stat-label">Km</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    {% if request.user.is_staff %}
+                    <div class="d-grid">
+                        <a href="{% url 'admin:rutas_ruta_change' ruta.pk %}" class="btn btn-primary">
+                            <i class="bi bi-pencil-square me-2"></i>Editar Ruta
+                        </a>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+
+            <!-- Paradas de la Ruta Mejoradas -->
+            <div class="card mb-4 fade-in" style="animation-delay: 200ms">
+                <div class="card-header bg-secondary text-white py-3">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <h2 class="h5 mb-0 fw-bold">
+                            <i class="bi bi-geo-alt-fill me-2"></i>
+                            Secuencia de Paradas
+                        </h2>
+                        <span class="badge bg-light text-dark">{{ paradas|length }} paradas</span>
+                    </div>
+                </div>
+                <div class="card-body p-0">
+                    <div class="list-group list-group-flush scrollable-container">
+                        {% for parada in paradas %}
+                            <div class="list-group-item" data-lat="{{ parada.latitud }}" data-lng="{{ parada.longitud }}">
+                                <div class="row align-items-center">
+                                    <div class="col-auto">
+                                        <div class="stop-number">
+                                            <span class="stop-number-text">{{ forloop.counter }}</span>
+                                        </div>
+                                    </div>
+                                    <div class="col">
+                                        <h6 class="mb-1 fw-bold">{{ parada.nombre }}</h6>
+                                        <small class="text-muted d-block mb-1">
+                                            Sin descripción disponible
+                                        </small>
+                                        <small class="text-primary">
+                                            <i class="bi bi-geo-alt-fill me-1"></i>
+                                            {{ parada.latitud|floatformat:4 }}, {{ parada.longitud|floatformat:4 }}
+                                        </small>
+                                    </div>
+                                    <div class="col-auto">
+                                        <button class="btn btn-sm btn-outline-primary center-map-btn" title="Centrar en el mapa">
+                                            <i class="bi bi-geo-alt-fill"></i>
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        {% empty %}
+                            <div class="text-center py-4">
+                                <i class="bi bi-geo-alt-fill text-muted fs-1"></i>
+                                <p class="mt-2 mb-0 text-muted">No hay paradas definidas para esta ruta</p>
+                            </div>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+
+            <!-- Buses en la Ruta Mejorados -->
+            <div class="card mb-4 fade-in" style="animation-delay: 400ms">
+                <div class="card-header bg-success text-white py-3">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <h2 class="h5 mb-0 fw-bold">
+                            <i class="bi bi-bus-front-fill me-2"></i>
+                            Buses en Servicio
+                        </h2>
+                        <span class="badge bg-light text-dark">{{ buses|length }} buses</span>
+                    </div>
+                </div>
+                <div class="card-body p-0">
+                    <div class="list-group list-group-flush scrollable-container">
+                        {% for bus in buses %}
+                            <div class="list-group-item">
+                                <div class="row align-items-center">
+                                    <div class="col-auto">
+                                        <div class="bus-icon">
+                                            <i class="bi bi-bus-front-fill text-success"></i>
+                                        </div>
+                                    </div>
+                                    <div class="col">
+                                        <div class="d-flex justify-content-between align-items-center">
+                                            <div>
+                                                <h6 class="mb-1 fw-bold">{{ bus.placa }}</h6>
+                                                <small class="text-muted">
+                                                    <i class="bi bi-people-fill me-1"></i>
+                                                    Capacidad: {{ bus.capacidad }} pasajeros
+                                                </small>
+                                                {% if bus.ultima_ubicacion %}
+                                                <small class="d-block text-success">
+                                                    <i class="bi bi-clock-fill me-1"></i>
+                                                    Última actualización: hace 5 min
+                                                </small>
+                                                {% endif %}
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="col-auto">
+                                        {% if bus.ultima_ubicacion %}
+                                        <span class="badge bg-success me-2">
+                                            <i class="bi bi-play-circle-fill me-1"></i>En ruta
+                                        </span>
+                                        {% else %}
+                                        <span class="badge bg-secondary me-2">
+                                            <i class="bi bi-pause-circle-fill me-1"></i>Inactivo
+                                        </span>
+                                        {% endif %}
+                                    </div>
+                                </div>
+                            </div>
+                        {% empty %}
+                            <div class="text-center py-4">
+                                <i class="bi bi-bus-front-fill text-muted fs-1"></i>
+                                <p class="mt-2 mb-0 text-muted">No hay buses asignados a esta ruta</p>
+                                {% if request.user.is_staff %}
+                                <a href="{% url 'admin:buses_bus_add' %}" class="btn btn-success mt-3">
+                                    <i class="bi bi-plus-circle-fill me-2"></i>Asignar Bus
+                                </a>
+                                {% endif %}
+                            </div>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal para añadir parada -->
+{% if request.user.is_staff %}
+<div class="modal fade" id="addStopModal" tabindex="-1" aria-labelledby="addStopModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="addStopModalLabel">Añadir Nueva Parada</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <form id="addStopForm">
+                    {% csrf_token %}
+                    <div class="mb-3">
+                        <label for="stopName" class="form-label">Nombre de la Parada</label>
+                        <input type="text" class="form-control" id="stopName" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Ubicación</label>
+                        <div class="row">
+                            <div class="col-6">
+                                <input type="number" class="form-control" id="stopLat" step="any" readonly>
+                                <small class="form-text text-muted">Latitud</small>
+                            </div>
+                            <div class="col-6">
+                                <input type="number" class="form-control" id="stopLng" step="any" readonly>
+                                <small class="form-text text-muted">Longitud</small>
+                            </div>
+                        </div>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn btn-primary" id="saveStopBtn">Guardar Parada</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    // Pass Django data to JavaScript
+    var paradasData = [
+        {% for parada in paradas %}
+        {
+            id: {{ parada.id }},
+            nombre: "{{ parada.nombre }}",
+            latitud: {{ parada.latitud|default:4.6097 }},
+            longitud: {{ parada.longitud|default:-74.0817 }}
+        }{% if not forloop.last %},{% endif %}
+        {% endfor %}
+    ];
+</script>
+{% verbatim %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    setTimeout(function() {
+        if (typeof L === 'undefined') {
+            document.getElementById('map').innerHTML = '<div class="text-center p-4"><i class="bi bi-exclamation-triangle text-warning fs-1"></i><p class="mt-2">Mapa no disponible</p><small>Verifica tu conexión</small></div>';
+            return;
+        }
+
+        var map = L.map('map').setView([4.6097, -74.0817], 13);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+        }).addTo(map);
+
+        var bounds = L.latLngBounds();
+        var markers = [];
+
+        paradasData.forEach(function(parada, index) {
+            var lat = parseFloat(parada.latitud);
+            var lng = parseFloat(parada.longitud);
+
+            // Validar coordenadas
+            if (isNaN(lat) || isNaN(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
+                console.warn('Parada con coordenadas inválidas:', parada.nombre, lat, lng);
+                return;
+            }
+
+            var marker = L.marker([lat, lng])
+                .bindPopup('<strong>' + parada.nombre + '</strong><br>Parada ' + (index + 1) + '<br>Lat: ' + lat.toFixed(4) + ', Lng: ' + lng.toFixed(4))
+                .addTo(map);
+            markers.push(marker);
+            bounds.extend(marker.getLatLng());
+        });
+
+        if (markers.length === 0) {
+            var marker = L.marker([4.6097, -74.0817])
+                .bindPopup('<strong>Ejemplo - Centro de Bogotá</strong><br>Ubicación de ejemplo')
+                .addTo(map);
+            markers.push(marker);
+            bounds.extend(marker.getLatLng());
+        }
+
+        if (markers.length > 1) {
+            var latlngs = [];
+            for (var i = 0; i < markers.length; i++) {
+                latlngs.push(markers[i].getLatLng());
+            }
+            L.polyline(latlngs, {color: '#004AAD', weight: 3, opacity: 0.8}).addTo(map);
+        }
+
+        if (markers.length > 0) {
+            map.fitBounds(bounds, {padding: [50, 50]});
+        }
+
+        document.querySelectorAll('.center-map-btn').forEach(function(btn) {
+            btn.addEventListener('click', function() {
+                var lat = parseFloat(this.closest('.list-group-item').dataset.lat);
+                var lng = parseFloat(this.closest('.list-group-item').dataset.lng);
+                if (!isNaN(lat) && !isNaN(lng)) {
+                    map.setView([lat, lng], 16);
+                }
+            });
+        });
+
+        // Funcionalidad para añadir paradas (solo si el botón existe)
+        if (document.getElementById('addStopBtn')) {
+            var addStopMode = false;
+            var tempMarker = null;
+            // Get route ID from data attribute
+            var rutaId = parseInt(document.querySelector('.container-fluid').dataset.rutaId);
+
+            document.getElementById('addStopBtn').addEventListener('click', function() {
+                addStopMode = !addStopMode;
+                if (addStopMode) {
+                    this.innerHTML = '<i class="bi bi-x-circle-fill me-1"></i>Cancelar';
+                    this.classList.remove('btn-light');
+                    this.classList.add('btn-warning');
+                    map.getContainer().style.cursor = 'crosshair';
+                    showToast('Modo Añadir Parada', 'Haz clic en el mapa para colocar una nueva parada');
+                } else {
+                    this.innerHTML = '<i class="bi bi-plus-circle-fill me-1"></i>Añadir Parada';
+                    this.classList.remove('btn-warning');
+                    this.classList.add('btn-light');
+                    map.getContainer().style.cursor = '';
+                    if (tempMarker) {
+                        map.removeLayer(tempMarker);
+                        tempMarker = null;
+                    }
+                }
+            });
+
+            map.on('click', function(e) {
+                if (addStopMode) {
+                    if (tempMarker) {
+                        map.removeLayer(tempMarker);
+                    }
+                    tempMarker = L.marker(e.latlng, {
+                        icon: L.icon({
+                            iconUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-red.png',
+                            shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/0.7.7/images/marker-shadow.png',
+                            iconSize: [25, 41],
+                            iconAnchor: [12, 41],
+                            popupAnchor: [1, -34],
+                            shadowSize: [41, 41]
+                        })
+                    }).addTo(map);
+
+                    document.getElementById('stopLat').value = e.latlng.lat.toFixed(6);
+                    document.getElementById('stopLng').value = e.latlng.lng.toFixed(6);
+
+                    var modal = new bootstrap.Modal(document.getElementById('addStopModal'));
+                    modal.show();
+                }
+            });
+
+            document.getElementById('saveStopBtn').addEventListener('click', function() {
+                var stopName = document.getElementById('stopName').value.trim();
+                var stopLat = parseFloat(document.getElementById('stopLat').value);
+                var stopLng = parseFloat(document.getElementById('stopLng').value);
+
+                if (!stopName) {
+                    showToast('Error', 'Por favor ingresa un nombre para la parada', 'error');
+                    return;
+                }
+
+                // Obtener CSRF token
+                var csrfToken = document.querySelector('[name=csrfmiddlewaretoken]').value;
+
+                // Crear parada
+                fetch('/api/rutas/paradas/', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRFToken': csrfToken
+                    },
+                    body: JSON.stringify({
+                        nombre: stopName,
+                        latitud: stopLat,
+                        longitud: stopLng
+                    })
+                })
+                .then(function(response) {
+                    if (!response.ok) {
+                        throw new Error('HTTP ' + response.status + ': ' + response.statusText);
+                    }
+                    return response.json();
+                })
+                .then(function(data) {
+                    if (data.id) {
+                        // Añadir parada a la ruta
+                        return fetch('/api/rutas/rutas/' + rutaId + '/update-stops/', {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/json',
+                                'X-CSRFToken': csrfToken
+                            },
+                            body: JSON.stringify({
+                                paradas_ids: paradasData.map(function(p) { return p.id; }).concat([data.id])
+                            })
+                        });
+                    } else {
+                        throw new Error('Error al crear parada: ' + JSON.stringify(data));
+                    }
+                })
+                .then(function(response) {
+                    if (!response.ok) {
+                        throw new Error('HTTP ' + response.status + ': ' + response.statusText);
+                    }
+                    return response.json();
+                })
+                .then(function(data) {
+                    showToast('Éxito', 'Parada añadida correctamente');
+
+                    // Remover marcador temporal
+                    if (tempMarker) {
+                        map.removeLayer(tempMarker);
+                        tempMarker = null;
+                    }
+
+                    // Añadir la nueva parada al array de datos y al mapa dinámicamente
+                    paradasData.push({
+                        id: data.id,
+                        nombre: stopName,
+                        latitud: stopLat,
+                        longitud: stopLng
+                    });
+
+                    // Crear nuevo marcador
+                    var newMarker = L.marker([stopLat, stopLng])
+                        .bindPopup('<strong>' + stopName + '</strong><br>Parada ' + paradasData.length + '<br>Lat: ' + stopLat.toFixed(4) + ', Lng: ' + stopLng.toFixed(4))
+                        .addTo(map);
+                    markers.push(newMarker);
+                    bounds.extend(newMarker.getLatLng());
+
+                    // Actualizar polilínea si hay más de un marcador
+                    if (markers.length > 1) {
+                        var latlngs = [];
+                        for (var i = 0; i < markers.length; i++) {
+                            latlngs.push(markers[i].getLatLng());
+                        }
+                        // Remover polilínea anterior si existe
+                        map.eachLayer(function(layer) {
+                            if (layer instanceof L.Polyline) {
+                                map.removeLayer(layer);
+                            }
+                        });
+                        L.polyline(latlngs, {color: '#004AAD', weight: 3, opacity: 0.8}).addTo(map);
+                    }
+
+                    // Ajustar vista del mapa
+                    map.fitBounds(bounds, {padding: [50, 50]});
+
+                    // Añadir a la lista de paradas en el sidebar
+                    var stopsList = document.querySelector('.list-group-flush');
+                    var newStopItem = document.createElement('div');
+                    newStopItem.className = 'list-group-item';
+                    newStopItem.setAttribute('data-lat', stopLat);
+                    newStopItem.setAttribute('data-lng', stopLng);
+                    var stopItemHtml = `<div class="row align-items-center">
+                        <div class="col-auto">
+                            <div class="stop-number">
+                                <span class="stop-number-text">${paradasData.length}</span>
+                            </div>
+                        </div>
+                        <div class="col">
+                            <h6 class="mb-1 fw-bold">${stopName}</h6>
+                            <small class="text-muted d-block mb-1">
+                                Sin descripción disponible
+                            </small>
+                            <small class="text-primary">
+                                <i class="bi bi-geo-alt-fill me-1"></i>
+                                ${stopLat.toFixed(4)}, ${stopLng.toFixed(4)}
+                            </small>
+                        </div>
+                        <div class="col-auto">
+                            <button class="btn btn-sm btn-outline-primary center-map-btn" title="Centrar en el mapa">
+                                <i class="bi bi-geo-alt-fill"></i>
+                            </button>
+                        </div>
+                    </div>`;
+                    newStopItem.innerHTML = stopItemHtml;
+                    stopsList.appendChild(newStopItem);
+
+                    // Actualizar contador de paradas
+                    var badge = document.querySelector('.card-header .badge');
+                    if (badge) {
+                        badge.textContent = paradasData.length + ' paradas';
+                    }
+
+                    // Cerrar modal
+                    var modal = bootstrap.Modal.getInstance(document.getElementById('addStopModal'));
+                    modal.hide();
+                })
+                .catch(function(error) {
+                    console.error('Error:', error);
+                    showToast('Error', 'No se pudo añadir la parada', 'error');
+                });
+            });
+
+            document.getElementById('addStopModal').addEventListener('hidden.bs.modal', function() {
+                document.getElementById('addStopForm').reset();
+                if (tempMarker) {
+                    map.removeLayer(tempMarker);
+                    tempMarker = null;
+                }
+            });
+        }
+
+        showToast('Mapa Cargado', 'Mapa listo con ' + markers.length + ' parada(s)');
+    }, 1000);
+});
+</script>
+{% endverbatim %}
+{% endblock %}

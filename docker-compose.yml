@@ -1,0 +1,33 @@
+version: '3.8'
+
+services:
+  web:
+    build: .
+    ports:
+      - "8000:8000"
+    volumes:
+      - .:/app
+      - ./staticfiles:/app/staticfiles
+      - ./mediafiles:/app/mediafiles
+    environment:
+      - DJANGO_SETTINGS_MODULE=unibus.settings
+      - SECRET_KEY=django-insecure-change-this-in-production
+      - DEBUG=True
+      - DATABASE_URL=sqlite:///db.sqlite3
+    depends_on:
+      - db
+    command: python manage.py runserver 0.0.0.0:8000
+
+  db:
+    image: postgres:15
+    environment:
+      - POSTGRES_DB=unibus
+      - POSTGRES_USER=unibus_user
+      - POSTGRES_PASSWORD=unibus_password
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+
+volumes:
+  postgres_data:

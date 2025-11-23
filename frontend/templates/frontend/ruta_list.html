@@ -1,0 +1,231 @@
+{% extends 'frontend/base.html' %}
+{% load static %}
+
+{% block title %}Rutas - Unibus{% endblock %}
+
+{% block content %}
+<div class="container py-5">
+    <!-- Header Section -->
+    <div class="row mb-4 align-items-center">
+        <div class="col">
+            <h1 class="display-5 fw-bold fade-in">Rutas Disponibles</h1>
+            <p class="lead text-muted fade-in" style="animation-delay: 0.2s">
+                Consulta todas las rutas del sistema de transporte universitario
+            </p>
+        </div>
+        {% if request.user.is_staff %}
+        <div class="col-auto fade-in" style="animation-delay: 0.3s">
+            <a href="{% url 'admin:rutas_ruta_add' %}" class="btn btn-primary">
+                <i class="bi bi-plus-lg"></i> Nueva Ruta
+            </a>
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- Map Section -->
+    <div class="row mb-4 fade-in" style="animation-delay: 0.3s">
+        <div class="col-12">
+            <div class="card shadow-sm">
+                <div class="card-header bg-white py-3">
+                    <h5 class="mb-0">
+                        <i class="bi bi-map text-primary me-2"></i>
+                        Mapa de Rutas
+                    </h5>
+                </div>
+                <div class="card-body p-0">
+                    <div id="routesMap" style="height: 400px;" class="rounded-3"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Search and Filter Section -->
+    <div class="row mb-4 fade-in" style="animation-delay: 0.4s">
+        <div class="col-md-8">
+            <div class="input-group">
+                <span class="input-group-text bg-white">
+                    <i class="bi bi-search"></i>
+                </span>
+                <input type="text" id="searchInput" class="form-control" placeholder="Buscar rutas...">
+            </div>
+        </div>
+        <div class="col-md-4">
+            <select class="form-select" id="filterSelect">
+                <option value="all">Todas las rutas</option>
+                <option value="active">Rutas activas</option>
+                <option value="inactive">Rutas inactivas</option>
+            </select>
+        </div>
+    </div>
+
+    <!-- Routes Grid -->
+    <div class="row g-4">
+        {% for ruta in rutas %}
+        <div class="col-md-6 fade-in route-card" style="animation-delay: {{ forloop.counter }}00ms" data-ruta-id="{{ ruta.id }}">
+            <div class="card h-100">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-start mb-3">
+                        <h3 class="card-title h5 fw-bold mb-0">
+                            <i class="bi bi-map text-primary me-2"></i>
+                            {{ ruta.nombre_ruta }}
+                        </h3>
+                        {% if ruta.activa %}
+                        <span class="badge bg-success">Activa</span>
+                        {% else %}
+                        <span class="badge bg-secondary">Inactiva</span>
+                        {% endif %}
+                    </div>
+                    
+                    <p class="card-text mb-3">{{ ruta.descripcion|default:'Sin descripción' }}</p>
+                    
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div class="small text-muted">
+                            <i class="bi bi-bus-front me-1"></i>
+                            {{ ruta.buses.count }} buses asignados
+                        </div>
+                        <div class="btn-group">
+                            <a href="{% url 'frontend:ruta_detail' ruta.pk %}" class="btn btn-outline-primary btn-sm">
+                                <i class="bi bi-info-circle me-1"></i> Ver Detalles
+                            </a>
+                            <button class="btn btn-outline-info btn-sm center-route-btn" data-ruta-id="{{ ruta.id }}" title="Centrar en el mapa">
+                                <i class="bi bi-geo-alt"></i>
+                            </button>
+                            {% if request.user.is_staff %}
+                            <a href="{% url 'admin:rutas_ruta_change' ruta.pk %}" class="btn btn-outline-secondary btn-sm">
+                                <i class="bi bi-pencil"></i>
+                            </a>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% empty %}
+        <div class="col-12 fade-in" style="animation-delay: 0.2s">
+            <div class="card">
+                <div class="card-body text-center py-5">
+                    <i class="bi bi-map display-1 text-muted mb-3"></i>
+                    <h3 class="h4 mb-3">No hay rutas disponibles</h3>
+                    <p class="text-muted mb-4">Actualmente no hay rutas registradas en el sistema.</p>
+                    {% if request.user.is_staff %}
+                    <a href="{% url 'admin:rutas_ruta_add' %}" class="btn btn-primary">
+                        <i class="bi bi-plus-lg me-1"></i> Crear Nueva Ruta
+                    </a>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Inicializar el mapa
+    const map = L.map('routesMap').setView([4.6097, -74.0817], 13);
+    
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+    }).addTo(map);
+
+    // Colección de rutas en el mapa
+    const routeLines = {};
+    const routeBounds = {};
+
+    // Colores para las rutas
+    const routeColors = ['#0d6efd', '#198754', '#ffc107', '#dc3545', '#0dcaf0', '#6610f2', '#e83e8c', '#fd7e14'];
+
+    // Añadir rutas al mapa
+    {% for ruta in rutas %}
+    const rutaCoords_{{ ruta.id }} = [
+        {% for parada in ruta.paradas.all %}
+        [{{ parada.latitud }}, {{ parada.longitud }}],
+        {% endfor %}
+    ];
+    if (rutaCoords_{{ ruta.id }}.length > 1) {
+        const color_{{ ruta.id }} = '{{ ruta.color|default:"" }}' || routeColors[{{ forloop.counter0 }} % routeColors.length];
+        routeLines['{{ ruta.id }}'] = L.polyline(rutaCoords_{{ ruta.id }}, {
+            color: color_{{ ruta.id }},
+            weight: 4,
+            opacity: 0.8
+        }).bindPopup('<strong>{{ ruta.nombre_ruta }}</strong><br>{{ ruta.descripcion|default:"Sin descripción"|truncatewords:10 }}').addTo(map);
+        
+        // Guardar los bounds de esta ruta
+        routeBounds['{{ ruta.id }}'] = L.latLngBounds(rutaCoords_{{ ruta.id }});
+    }
+    {% endfor %}
+
+    // Ajustar el mapa para mostrar todas las rutas
+    if (Object.keys(routeBounds).length > 0) {
+        const allBounds = L.latLngBounds([]);
+        Object.values(routeBounds).forEach(bounds => {
+            allBounds.extend(bounds);
+        });
+        map.fitBounds(allBounds, { padding: [50, 50] });
+    }
+
+    // Función para centrar el mapa en una ruta específica
+    function centerOnRoute(rutaId) {
+        if (routeBounds[rutaId]) {
+            map.fitBounds(routeBounds[rutaId], { padding: [50, 50] });
+            // Resaltar la ruta brevemente
+            if (routeLines[rutaId]) {
+                routeLines[rutaId].setStyle({ weight: 6, opacity: 1 });
+                setTimeout(() => {
+                    routeLines[rutaId].setStyle({ weight: 4, opacity: 0.8 });
+                }, 2000);
+            }
+        }
+    }
+
+    // Event listeners para los botones de centrar
+    document.querySelectorAll('.center-route-btn').forEach(btn => {
+        btn.addEventListener('click', function() {
+            const rutaId = this.dataset.rutaId;
+            centerOnRoute(rutaId);
+        });
+    });
+
+    // Hacer que las tarjetas sean clickeables para centrar en el mapa
+    document.querySelectorAll('.route-card').forEach(card => {
+        card.addEventListener('click', function(e) {
+            // Solo si no se hizo clic en un enlace o botón
+            if (!e.target.closest('a') && !e.target.closest('button')) {
+                const rutaId = this.dataset.rutaId;
+                centerOnRoute(rutaId);
+            }
+        });
+        card.style.cursor = 'pointer';
+    });
+
+    // Búsqueda y filtrado
+    const searchInput = document.getElementById('searchInput');
+    const filterSelect = document.getElementById('filterSelect');
+    const routeCards = document.querySelectorAll('.route-card');
+
+    function filterRoutes() {
+        const searchTerm = searchInput.value.toLowerCase();
+        const filterValue = filterSelect.value;
+
+        routeCards.forEach(card => {
+            const title = card.querySelector('.card-title').textContent.toLowerCase();
+            const description = card.querySelector('.card-text').textContent.toLowerCase();
+            const badge = card.querySelector('.badge');
+            const isActive = badge ? badge.textContent === 'Activa' : false;
+            
+            const matchesSearch = title.includes(searchTerm) || description.includes(searchTerm);
+            const matchesFilter = filterValue === 'all' || 
+                                (filterValue === 'active' && isActive) || 
+                                (filterValue === 'inactive' && !isActive);
+
+            card.style.display = matchesSearch && matchesFilter ? 'block' : 'none';
+        });
+    }
+
+    searchInput.addEventListener('input', filterRoutes);
+    filterSelect.addEventListener('change', filterRoutes);
+});
+</script>
+{% endblock %}

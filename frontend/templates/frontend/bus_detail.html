@@ -1,0 +1,33 @@
+{% extends 'frontend/base.html' %}
+{% block title %}Bus {{ bus.placa }} - Unibus{% endblock %}
+{% block content %}
+<h1>Bus {{ bus.placa }}</h1>
+<p>Capacidad: {{ bus.capacidad }}<br>Ruta: {{ bus.ruta_actual }}<br>Conductor: {{ bus.conductor }}</p>
+
+{% if ultima %}
+  <h4>Última ubicación</h4>
+  <p>{{ ultima.latitud }}, {{ ultima.longitud }} — {{ ultima.fecha_hora }}</p>
+  <div id="map" style="height: 400px;"></div>
+{% else %}
+  <p>No hay ubicaciones registradas para este bus.</p>
+{% endif %}
+
+{% block extra_js %}
+  {{ block.super }}
+  {% if ultima %}
+  <script>
+    (function(){
+      var lat = {{ ultima.latitud }};
+      var lon = {{ ultima.longitud }};
+      var map = L.map('map').setView([lat, lon], 14);
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+        attribution: '© OpenStreetMap'
+      }).addTo(map);
+      L.marker([lat, lon]).addTo(map).bindPopup('Bus: {{ bus.placa }}');
+    })();
+  </script>
+  {% endif %}
+{% endblock %}
+
+{% endblock %}

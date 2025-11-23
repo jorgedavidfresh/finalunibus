@@ -1,0 +1,378 @@
+{% extends 'frontend/base.html' %}
+{% load static %}
+
+{% block title %}Inicio - Unibus{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <!-- Main Map Section -->
+    <div class="row">
+        <div class="col-12">
+            <div class="card shadow-sm fade-in">
+                <div class="card-body p-0">
+                    <div id="mainMap" style="height: 500px;" class="rounded-3"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Control Panel -->
+    <div class="row mt-4">
+        <!-- Buses en Servicio -->
+        <div class="col-md-4 mb-4 fade-in" style="animation-delay: 200ms">
+            <div class="card shadow-sm h-100">
+                <div class="card-header bg-white py-3">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <h5 class="mb-0">
+                            <i class="bi bi-bus-front text-primary"></i> 
+                            Buses en Servicio
+                        </h5>
+                        <span class="badge bg-success">{{ buses|length }} Activos</span>
+                    </div>
+                </div>
+                <div class="card-body p-0">
+                    <div class="list-group list-group-flush" style="max-height: 400px; overflow-y: auto;">
+                        {% for bus in buses %}
+                            <div class="list-group-item">
+                                <div class="d-flex justify-content-between align-items-center">
+                                    <div>
+                                        <h6 class="mb-1">Bus {{ bus.placa }}</h6>
+                                        <small class="text-muted">
+                                            {% if bus.ruta_actual %}
+                                                <i class="bi bi-map"></i> {{ bus.ruta_actual }}
+                                            {% else %}
+                                                Sin ruta asignada
+                                            {% endif %}
+                                        </small>
+                                    </div>
+                                    <div class="text-end">
+                                        <div class="mb-1">
+                                            <span class="badge bg-primary">
+                                                <i class="bi bi-people-fill"></i> {{ bus.capacidad }}
+                                            </span>
+                                        </div>
+                                        <small class="text-success">Activo</small>
+                                    </div>
+                                </div>
+                            </div>
+                        {% empty %}
+                            <div class="text-center py-4">
+                                <i class="bi bi-emoji-frown text-muted fs-1"></i>
+                                <p class="mt-2 mb-0">No hay buses en servicio</p>
+                            </div>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Rutas Activas -->
+        <div class="col-md-4 mb-4 fade-in" style="animation-delay: 400ms">
+            <div class="card shadow-sm h-100">
+                <div class="card-header bg-white py-3">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <h5 class="mb-0">
+                            <i class="bi bi-map text-primary"></i> 
+                            Rutas Activas
+                        </h5>
+                        <span class="badge bg-primary">{{ rutas|length }} rutas</span>
+                    </div>
+                </div>
+                <div class="card-body p-0">
+                    <div class="list-group list-group-flush" style="max-height: 400px; overflow-y: auto;">
+                        {% for ruta in rutas %}
+                            <div class="list-group-item">
+                                <div class="d-flex justify-content-between align-items-start">
+                                    <div class="form-check flex-grow-1">
+                                        <input class="form-check-input route-toggle" type="checkbox" 
+                                               id="route-{{ ruta.id }}" 
+                                               data-route-id="{{ ruta.id }}" 
+                                               checked="checked">
+                                        <label class="form-check-label w-100" for="route-{{ ruta.id }}">
+                                            <a href="{% url 'frontend:ruta_detail' ruta.pk %}" class="text-decoration-none text-dark">
+                                                <h6 class="mb-1">{{ ruta.nombre_ruta }}</h6>
+                                                <p class="mb-1 small text-muted">{{ ruta.descripcion|truncatechars:50 }}</p>
+                                                <div>
+                                                    <small class="text-primary">
+                                                        <i class="bi bi-geo-alt-fill"></i> 
+                                                        {{ ruta.paradas.count }} paradas
+                                                    </small>
+                                                </div>
+                                            </a>
+                                        </label>
+                                    </div>
+                                    <div class="ms-2">
+                                        <span class="badge bg-info">
+                                            {{ ruta.buses.count }} buses
+                                        </span>
+                                    </div>
+                                </div>
+                            </div>
+                        {% empty %}
+                            <div class="text-center py-4">
+                                <i class="bi bi-map text-muted fs-1"></i>
+                                <p class="mt-2 mb-0">No hay rutas definidas</p>
+                            </div>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Paradas -->
+        <div class="col-md-4 mb-4 fade-in" style="animation-delay: 600ms">
+            <div class="card shadow-sm h-100">
+                <div class="card-header bg-white py-3">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <h5 class="mb-0">
+                            <i class="bi bi-geo-alt text-primary"></i> 
+                            Paradas
+                        </h5>
+                        <div>
+                            <button class="btn btn-sm btn-outline-primary" id="centerMapBtn">
+                                <i class="bi bi-geo"></i> Ver todas
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                <div class="card-body p-0">
+                    <div class="list-group list-group-flush" style="max-height: 400px; overflow-y: auto;">
+                        {% for parada in paradas %}
+                            <div class="list-group-item" data-lat="{{ parada.latitud }}" data-lng="{{ parada.longitud }}">
+                                <h6 class="mb-1">{{ parada.nombre }}</h6>
+                                <div class="d-flex justify-content-between align-items-center">
+                                    <small class="text-muted">
+                                        <i class="bi bi-signpost-2"></i> 
+                                        {{ parada.get_rutas_count }} rutas pasan por aquí
+                                    </small>
+                                    <button class="btn btn-sm btn-link p-0 center-map-btn">
+                                        <i class="bi bi-geo-alt"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        {% empty %}
+                            <div class="text-center py-4">
+                                <i class="bi bi-geo-alt text-muted fs-1"></i>
+                                <p class="mt-2 mb-0">No hay paradas definidas</p>
+                            </div>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Action Buttons -->
+    <div class="row mt-4">
+        <div class="col-12 text-center fade-in" style="animation-delay: 800ms">
+            <div class="btn-group">
+                <button class="btn btn-lg btn-outline-primary" id="showAllRoutesBtn">
+                    <i class="bi bi-map"></i> Mostrar todas las rutas
+                </button>
+                <button class="btn btn-lg btn-outline-primary" id="showAllBusesBtn">
+                    <i class="bi bi-bus-front"></i> Mostrar todos los buses
+                </button>
+                <button class="btn btn-lg btn-outline-primary" id="showAllStopsBtn">
+                    <i class="bi bi-geo-alt"></i> Mostrar todas las paradas
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Inicializar el mapa principal
+    const map = L.map('mainMap').setView([4.6097, -74.0817], 13);
+    
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+    }).addTo(map);
+
+    // Colección de marcadores y rutas
+    let busMarkers = {};
+    const stopMarkers = {};
+    const routeLines = {};
+
+    // Icono personalizado para buses
+    const busIcon = L.divIcon({
+        html: '<i class="bi bi-bus-front fs-3 text-primary"></i>',
+        className: 'bus-marker',
+        iconSize: [30, 30]
+    });
+
+    // Icono personalizado para paradas
+    const stopIcon = L.divIcon({
+        html: '<i class="bi bi-geo-alt-fill fs-4 text-danger"></i>',
+        className: 'stop-marker',
+        iconSize: [20, 20]
+    });
+
+    // Añadir paradas al mapa
+    {% for parada in paradas %}
+    stopMarkers['{{ parada.id }}'] = L.marker(
+        [{{ parada.latitud }}, {{ parada.longitud }}],
+        { icon: stopIcon }
+    ).bindPopup('<strong>{{ parada.nombre }}</strong>').addTo(map);
+    {% endfor %}
+
+    // Añadir rutas al mapa (todas activadas por defecto)
+    {% for ruta in rutas %}
+    const rutaCoords_{{ ruta.id }} = [
+        {% for parada in ruta.paradas.all %}
+        [{{ parada.latitud }}, {{ parada.longitud }}],
+        {% endfor %}
+    ];
+    if (rutaCoords_{{ ruta.id }}.length > 1) {
+        routeLines['{{ ruta.id }}'] = L.polyline(rutaCoords_{{ ruta.id }}, {
+            color: '{{ ruta.color|default:"#0d6efd" }}',
+            weight: 3,
+            opacity: 0.7
+        }).addTo(map);
+    }
+    {% endfor %}
+
+    // Función para cargar ubicaciones de buses desde API
+    async function loadBusLocations() {
+        try {
+            const response = await fetch('/api/bus-locations/');
+            const data = await response.json();
+
+            // Limpiar marcadores existentes
+            Object.values(busMarkers).forEach(marker => {
+                if (map.hasLayer(marker)) {
+                    map.removeLayer(marker);
+                }
+            });
+            busMarkers = {};
+
+            // Agregar buses desde API
+            data.buses.forEach(bus => {
+                busMarkers[bus.id] = L.marker(
+                    [bus.latitud, bus.longitud],
+                    { icon: busIcon }
+                ).bindPopup(
+                    `<strong>Bus ${bus.placa}</strong><br>
+                    Ruta: ${bus.ruta || 'Sin asignar'}<br>
+                    Conductor: ${bus.conductor || 'Sin asignar'}<br>
+                    Capacidad: ${bus.capacidad}<br>
+                    Última actualización: ${new Date(bus.fecha_hora).toLocaleString()}`
+                ).addTo(map);
+            });
+        } catch (error) {
+            console.error('Error cargando ubicaciones de buses:', error);
+        }
+    }
+
+    // Cargar ubicaciones iniciales
+    loadBusLocations();
+
+    // Actualizar ubicaciones cada 30 segundos
+    setInterval(loadBusLocations, 30000);
+
+    // Función para centrar el mapa en todas las paradas
+    function showAllStops() {
+        const bounds = [];
+        {% for parada in paradas %}
+        bounds.push([{{ parada.latitud }}, {{ parada.longitud }}]);
+        {% endfor %}
+        if (bounds.length > 0) {
+            map.fitBounds(bounds, { padding: [50, 50] });
+        }
+    }
+
+    // Asegurar que todos los checkboxes estén marcados al inicio
+    // Usar setTimeout para asegurar que el DOM esté completamente renderizado
+    setTimeout(function() {
+        document.querySelectorAll('.route-toggle').forEach(checkbox => {
+            checkbox.checked = true;
+            checkbox.setAttribute('checked', 'checked');
+        });
+    }, 100);
+
+    // Control de visibilidad de rutas
+    document.querySelectorAll('.route-toggle').forEach(checkbox => {
+        // Asegurar que esté marcado al inicio
+        checkbox.checked = true;
+        
+        checkbox.addEventListener('change', function() {
+            const routeId = this.dataset.routeId;
+            const routeLine = routeLines[routeId];
+            
+            if (routeLine) {
+                if (this.checked) {
+                    // Mostrar la ruta
+                    routeLine.addTo(map);
+                } else {
+                    // Ocultar la ruta
+                    map.removeLayer(routeLine);
+                }
+            }
+        });
+    });
+
+    // Función para mostrar todas las rutas
+    function showAllRoutes() {
+        const bounds = [];
+        document.querySelectorAll('.route-toggle').forEach(checkbox => {
+            checkbox.checked = true;
+            const routeId = checkbox.dataset.routeId;
+            const routeLine = routeLines[routeId];
+            if (routeLine && !map.hasLayer(routeLine)) {
+                routeLine.addTo(map);
+            }
+            // Agregar coordenadas para ajustar el mapa
+            {% for ruta in rutas %}
+            if (routeId === '{{ ruta.id }}') {
+                {% for parada in ruta.paradas.all %}
+                bounds.push([{{ parada.latitud }}, {{ parada.longitud }}]);
+                {% endfor %}
+            }
+            {% endfor %}
+        });
+        if (bounds.length > 0) {
+            map.fitBounds(bounds, { padding: [50, 50] });
+        }
+    }
+
+    // Función para mostrar todos los buses
+    function showAllBuses() {
+        const bounds = [];
+        Object.values(busMarkers).forEach(marker => {
+            if (marker && !map.hasLayer(marker)) {
+                marker.addTo(map);
+            }
+            if (marker) {
+                bounds.push(marker.getLatLng());
+            }
+        });
+        if (bounds.length > 0) {
+            map.fitBounds(bounds, { padding: [50, 50] });
+        }
+    }
+
+    // Event Listeners
+    document.getElementById('showAllRoutesBtn').addEventListener('click', showAllRoutes);
+    document.getElementById('showAllBusesBtn').addEventListener('click', showAllBuses);
+    document.getElementById('showAllStopsBtn').addEventListener('click', showAllStops);
+    document.getElementById('centerMapBtn').addEventListener('click', showAllStops);
+
+    document.querySelectorAll('.center-map-btn').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+            const item = e.target.closest('.list-group-item');
+            const lat = parseFloat(item.dataset.lat);
+            const lng = parseFloat(item.dataset.lng);
+            map.setView([lat, lng], 16);
+        });
+    });
+
+    // Mostrar todas las paradas inicialmente
+    showAllStops();
+
+    // Toast de bienvenida
+    showToast('Sistema Iniciado', 'Bienvenido al sistema de seguimiento de buses universitarios');
+});
+</script>
+{% endblock %}
