@@ -1,5 +1,5 @@
 from rest_framework import serializers
-from .models import Ruta, Parada, RutaParada
+from .models import Ruta, Parada, RutaParada, ParadaEstadistica, ParadaFavorita, Notificacion
 
 
 class ParadaSerializer(serializers.ModelSerializer):
@@ -8,7 +8,14 @@ class ParadaSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Parada
-        fields = ['id', 'nombre', 'latitud', 'longitud', 'rutas_count']
+        fields = [
+            'id', 'nombre', 'codigo', 'descripcion', 'direccion', 'zona',
+            'latitud', 'longitud', 'tipo', 'estado', 'prioridad',
+            'amenidades', 'tiempo_estimado', 'tiempo_espera_promedio',
+            'activa', 'accesible', 'imagen', 'ultima_actualizacion',
+            'creado_en', 'rutas_count'
+        ]
+        read_only_fields = ('ultima_actualizacion', 'creado_en')
 
     def get_rutas_count(self, obj):
         return obj.rutas.count()
@@ -23,10 +30,47 @@ class RutaParadaSerializer(serializers.ModelSerializer):
     class Meta:
         model = RutaParada
         fields = [
-            'id', 'ruta', 'parada', 'orden',
-            'parada_nombre', 'parada_latitud', 'parada_longitud'
+            'id', 'ruta', 'parada', 'orden', 'hora_programada',
+            'tiempo_hacia_siguiente', 'parada_nombre', 'parada_latitud',
+            'parada_longitud'
         ]
         read_only_fields = ['id']
+
+
+class ParadaEstadisticaSerializer(serializers.ModelSerializer):
+    """Serializer para el histórico de métricas de una parada"""
+
+    class Meta:
+        model = ParadaEstadistica
+        fields = [
+            'id', 'parada', 'fecha', 'tiempo_espera_promedio',
+            'pasajeros_promedio', 'incidencias'
+        ]
+        read_only_fields = ['id']
+
+
+class ParadaFavoritaSerializer(serializers.ModelSerializer):
+    """Serializer para paradas favoritas"""
+    parada_detalle = ParadaSerializer(source='parada', read_only=True)
+
+    class Meta:
+        model = ParadaFavorita
+        fields = ['id', 'usuario', 'parada', 'parada_detalle', 'creado_en']
+        read_only_fields = ['id', 'usuario', 'creado_en', 'parada_detalle']
+
+
+class ParadaEtaSerializer(serializers.Serializer):
+    """Serializer para representar una parada con ETA calculado al vuelo"""
+    id = serializers.IntegerField()
+    nombre = serializers.CharField()
+    codigo = serializers.CharField(allow_null=True)
+    orden = serializers.IntegerField()
+    estado = serializers.CharField()
+    zona = serializers.CharField(allow_null=True)
+    tipo = serializers.CharField()
+    eta_minutos = serializers.FloatField()
+    progreso = serializers.IntegerField()
+    amenidades = serializers.DictField(child=serializers.CharField(), allow_null=True)
 
 
 class RutaSerializer(serializers.ModelSerializer):
@@ -92,6 +136,21 @@ class RutaConParadasSerializer(serializers.ModelSerializer):
             )
 
         return ruta
+
+
+class NotificacionSerializer(serializers.ModelSerializer):
+    """Serializer para notificaciones"""
+    parada_nombre = serializers.CharField(source='parada.nombre', read_only=True)
+    usuario_email = serializers.CharField(source='usuario.email', read_only=True)
+
+    class Meta:
+        model = Notificacion
+        fields = [
+            'id', 'usuario', 'usuario_email', 'parada', 'parada_nombre', 'bus',
+            'titulo', 'mensaje', 'tipo', 'canal', 'estado', 'eta_minutos',
+            'programada_para', 'enviada_en', 'creado_en'
+        ]
+        read_only_fields = ['id', 'creado_en', 'enviada_en', 'usuario_email', 'parada_nombre']
 
     def update(self, instance, validated_data):
         paradas_ids = validated_data.pop('paradas_ids', None)

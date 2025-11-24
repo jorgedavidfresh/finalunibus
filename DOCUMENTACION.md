@@ -385,6 +385,83 @@ services:
 
 ## 📦 **DEPENDENCIAS**
 
+---
+
+## 🧭 **DISEÑO BACKEND “TRANSIT-LIKE” ADAPTADO A UNIBUS**
+
+> Esta sección resume la arquitectura pedida para el nuevo flujo centrado en lista de paradas y ETA sin depender de mapas, totalmente alineado con la base actual del proyecto.
+
+### 🧱 Modelos extendidos
+| Modelo | Campos clave añadidos | Relación / Uso |
+| --- | --- | --- |
+| `Parada` | `direccion`, `zona`, `estado`, `prioridad`, `amenidades`, `tiempo_espera_promedio`, `ultima_actualizacion` | Permite mostrar detalles y calcular ETA promedio por parada/campus. |
+| `RutaParada` | `hora_programada`, `tiempo_hacia_siguiente` | Controla el orden y tiempos de avance para la vista estilo Transit. |
+| `ParadaEstadistica` | `fecha`, `tiempo_espera_promedio`, `pasajeros_promedio`, `incidencias` | Historial para suavizar ETA y analítica. |
+| `ParadaFavorita` | `usuario`, `parada`, `creado_en` (extensible a `notificar_antes_min`) | Configuración de favoritas y notificaciones. |
+| `Bus` / `UbicacionBus` | `estado`, `velocidad`, `proxima_parada` (calculado), `capacidad` | Base para estado en tiempo real. |
+| `Notificacion` (pendiente) | `usuario`, `parada`, `bus`, `tipo`, `mensaje`, `canal`, `enviada` | Registro/auditoría de alertas. |
+
+### 🔌 Serializers clave
+- `RutaSerializer`: list view (id, nombre, color, total_paradas).
+- `RutaDetalleSerializer`: incluye `paradas_ordenadas` con serializer `ParadaConETA`.
+- `ParadaConETA Serializer`: nombre, orden, eta, progreso (0-100%), amenidades.
+- `BusStatusSerializer`: estado actual (lat/lon, velocidad, próxima parada, eta_proxima, capacidad).
+- `UsuarioConfigSerializer`: parada favorita + anticipación deseada.
+- `NotificacionSerializer`: historial de avisos.
+
+### 📡 Endpoints sugeridos
+| Endpoint | Método | Función | Ejemplo salida |
+| --- | --- | --- | --- |
+| `/api/routes/` | GET | Lista rutas por campus, color y conteo de paradas. | `[{"id":1,"nombre":"Ruta Norte","color":"#0d6efd","total_paradas":8}]` |
+| `/api/routes/<id>/stops/` | GET | Secuencia de paradas + ETA/progreso. | `{"ruta":{"nombre":"Ruta Norte"},"paradas":[{"orden":1,"nombre":"Portal","eta_min":4,"progreso":40}]}` |
+| `/api/bus/<id>/status/` | GET | Estado vivo del bus. | `{"bus":3,"lat":4.63,"lon":-74.08,"proxima_parada":"Parque","eta_proxima":2}` |
+| `/api/user/favorite-stop/` | GET/POST | Configurar parada favorita y minutos de alerta. | `{"parada":{"id":12,"nombre":"UNAL"},"notificar_antes":5}` |
+| `/api/notifications/send/` | POST (admin) | Disparar alerta/mantener histórico. | `{"status":"queued"}` |
+| `/api/paradas/favoritas/` | GET | Favoritas del usuario logueado. | `{"favoritas":[...]}` |
+| `/api/paradas/<id>/estadisticas/` | GET | Datos para gráficas ETA. | `{"parada":{...},"estadisticas":[...]}` |
+| `/api/paradas/<id>/toggle-favorito/` | POST | Activar/desactivar favorito. | `{"favorito":true,"total_favoritos":3}` |
+
+### ⏱️ Algoritmo ETA
+1. **Base programada**: `tiempo_hacia_siguiente` + `hora_programada`.
+2. **Cálculo en vivo**: distancia bus→parada / velocidad actual (desde `UbicacionBus`).
+3. **Suavizado híbrido**: `eta_final = 0.6 * eta_distancia + 0.4 * promedio_histórico` para evitar saltos bruscos. Si el conductor reporta ETA manual, tiene prioridad temporal.
+
+### ⚙️ Celery + Redis
+- Redis como broker y cache (`bus:{id}:position`, `parada:{id}:eta`).
+- Tareas periódicas:
+  - `update_bus_positions` (30s): recalcula ETA y publica en Redis.
+  - `dispatch_notifications` (1 min): revisa favoritas y genera `Notificacion`.
+  - `sync_stats` (1 h): consolida métricas en `ParadaEstadistica`.
+
+### 🔁 WebSockets (Django Channels)
+- Canal por bus: `ws://unibus/api/bus/<id>/live/` (posición + ETA próxima parada).
+- Canal por ruta: `ws://unibus/api/routes/<id>/stops/stream` (actualiza lista estilo Transit en tiempo real).
+- Canal por usuario: `ws://unibus/api/users/<id>/alerts` (push de notificaciones personalizadas).
+
+### 🛠️ Admin y UX operacional
+- Inline `RutaParadaInline` con drag & drop (p.e. `django-admin-sortable2`) para reordenar paradas visualmente.
+- Dashboard custom en admin para ver buses en vivo (refresco automático via websocket).
+- Acciones admin: recalcular ETA, enviar alerta de prueba, marcar parada en mantenimiento.
+
+### 🔐 Roles y permisos
+| Rol | Permisos principales |
+| --- | --- |
+| `ADMIN` | CRUD de rutas, paradas, buses; acceso a panel en vivo y tareas. |
+| `CONDUCTOR` | Actualizar estado del bus, reportar incidencias, confirmar llegada. |
+| `ESTUDIANTE` | Consultar rutas/ETA, configurar favoritos, recibir notificaciones. |
+
+### 🔄 Flujo ETA → Notificación → Usuario
+1. Bus envía ubicación (`UbicacionBus`) → Celery actualiza ETA y cache.
+2. Cuando ETA a parada favorita ≤ umbral, se crea `Notificacion`.
+3. Notificación via websocket/push/email → `Usuario` recibe alerta sin refrescar la página.
+
+### 🚀 Recomendaciones finales
+- **Escalabilidad**: separar servicios (API, Channels, Celery workers), usar Redis/PosgreSQL en producción.
+- **Optimización**: cachear consultas de rutas/paradas por campus, usar `select_related/prefetch`.
+- **Mantenimiento**: pruebas de regresión para lógica ETA/notificaciones, scripts para recalibrar promedios, monitoreo (Prometheus/Grafana) de colas Celery y conectividad Channels.
+
+Esta guía sirve como blueprint inmediato para priorizar tareas (Celery, Channels, alertas) y mantener el enfoque “lista de paradas + ETA” sin depender del mapa como interfaz principal.
+
 ### **requirements.txt**
 ```
 Django==5.1.1

@@ -13,4 +13,7 @@ urlpatterns = [
     # API endpoints para frontend
     path('api/bus-locations/', views.api_bus_locations, name='api_bus_locations'),
     path('api/routes-geojson/', views.api_routes_geojson, name='api_routes_geojson'),
+    path('api/paradas/favoritas/', views.api_paradas_favoritas, name='api_paradas_favoritas'),
+    path('api/paradas/<int:pk>/estadisticas/', views.api_parada_estadisticas, name='api_parada_estadisticas'),
+    path('api/paradas/<int:pk>/toggle-favorito/', views.api_parada_toggle_favorito, name='api_parada_toggle_favorito'),
 ]

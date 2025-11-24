@@ -8,7 +8,8 @@ from django.db.models import Prefetch
 from .models import Bus, UbicacionBus
 from .serializers import (
     BusSerializer, BusCreateUpdateSerializer,
-    BusLocationUpdateSerializer, UbicacionBusSerializer
+    BusLocationUpdateSerializer, UbicacionBusSerializer,
+    BusStatusSerializer
 )
 
 
@@ -58,6 +59,13 @@ class BusViewSet(viewsets.ModelViewSet):
         ).distinct()
 
         serializer = self.get_serializer(active_buses, many=True)
+        return Response(serializer.data)
+
+    @action(detail=True, methods=['get'], url_path='status')
+    def status(self, request, pk=None):
+        """Obtener estado detallado del bus"""
+        bus = self.get_object()
+        serializer = BusStatusSerializer(bus)
         return Response(serializer.data)
 
 

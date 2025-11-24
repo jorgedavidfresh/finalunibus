@@ -4,12 +4,53 @@ from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
 from django_filters.rest_framework import DjangoFilterBackend
 from django.db.models import Prefetch, Max
-
-from .models import Ruta, Parada, RutaParada
+from .models import Ruta, Parada, RutaParada, ParadaEstadistica, ParadaFavorita, Notificacion
 from .serializers import (
     RutaSerializer, RutaCreateUpdateSerializer, RutaConParadasSerializer,
-    ParadaSerializer, RutaParadaSerializer
+    ParadaSerializer, RutaParadaSerializer, ParadaEstadisticaSerializer,
+    ParadaFavoritaSerializer, ParadaEtaSerializer, NotificacionSerializer
 )
+
+
+def build_route_eta(ruta):
+    """
+    Calcula una lista de paradas con ETA aproximado en minutos.
+    Se apoya en el campo tiempo_hacia_siguiente y promedios históricos.
+    """
+    ruta_paradas = ruta.rutaparada_set.select_related('parada').order_by('orden')
+    if not ruta_paradas:
+        return []
+
+    segmentos = []
+    for rp in ruta_paradas:
+        if rp.tiempo_hacia_siguiente:
+            segmentos.append(rp.tiempo_hacia_siguiente)
+        else:
+            promedio = (rp.parada.tiempo_espera_promedio or 300) / 60
+            segmentos.append(max(1, round(promedio)))
+
+    total_estimado = sum(segmentos) or 1
+    acumulado = 0
+    resultado = []
+
+    for idx, rp in enumerate(ruta_paradas):
+        if idx > 0:
+            acumulado += segmentos[idx - 1]
+        progreso = int(min(100, round((acumulado / total_estimado) * 100)))
+        parada = rp.parada
+        resultado.append({
+            'id': parada.id,
+            'nombre': parada.nombre,
+            'codigo': parada.codigo,
+            'orden': rp.orden,
+            'estado': parada.estado,
+            'zona': parada.zona,
+            'tipo': parada.tipo,
+            'eta_minutos': acumulado,
+            'progreso': progreso,
+            'amenidades': parada.amenidades,
+        })
+    return resultado
 
 
 class RutaViewSet(viewsets.ModelViewSet):
@@ -31,6 +72,23 @@ class RutaViewSet(viewsets.ModelViewSet):
             'paradas',
             Prefetch('rutaparada_set', queryset=RutaParada.objects.select_related('parada').order_by('orden'))
         )
+
+    @action(detail=True, methods=['get'], url_path='stops')
+    def stops(self, request, pk=None):
+        """Listado Transit-like de paradas con ETA aproximado"""
+        ruta = self.get_object()
+        paradas_data = build_route_eta(ruta)
+        serializer = ParadaEtaSerializer(paradas_data, many=True)
+        data = {
+            'ruta': {
+                'id': ruta.id,
+                'nombre': ruta.nombre_ruta,
+                'color': ruta.color,
+                'total_paradas': len(paradas_data)
+            },
+            'paradas': serializer.data
+        }
+        return Response(data)
 
     @action(detail=True, methods=['post'], url_path='add-parada', url_name='add-parada')
     def add_parada(self, request, pk=None):
@@ -212,11 +270,13 @@ class ParadaViewSet(viewsets.ModelViewSet):
     serializer_class = ParadaSerializer
     permission_classes = [IsAuthenticated]
     filter_backends = [DjangoFilterBackend]
-    search_fields = ['nombre']
+    filterset_fields = ['estado', 'zona', 'accesible', 'tipo', 'prioridad']
+    search_fields = ['nombre', 'codigo', 'zona']
+    ordering = ['nombre']
 
     def get_queryset(self):
         """Optimizar queries"""
-        return Parada.objects.prefetch_related('rutas')
+        return Parada.objects.prefetch_related('rutas', 'favoritos', 'estadisticas')
 
     @action(detail=True, methods=['get'], url_path='routes')
     def routes(self, request, pk=None):
@@ -224,6 +284,35 @@ class ParadaViewSet(viewsets.ModelViewSet):
         parada = self.get_object()
         rutas = parada.rutas.all()
         serializer = RutaSerializer(rutas, many=True)
+        return Response(serializer.data)
+
+    @action(detail=True, methods=['get'], url_path='estadisticas')
+    def estadisticas(self, request, pk=None):
+        """Histórico de métricas para la parada"""
+        parada = self.get_object()
+        limit = int(request.query_params.get('limit', 30))
+        stats = parada.estadisticas.order_by('-fecha')[:limit]
+        serializer = ParadaEstadisticaSerializer(stats, many=True)
+        return Response(serializer.data)
+
+    @action(detail=True, methods=['post'], url_path='toggle-favorito')
+    def toggle_favorito(self, request, pk=None):
+        """Agregar o quitar una parada de favoritos del usuario"""
+        parada = self.get_object()
+        favorito, created = ParadaFavorita.objects.get_or_create(usuario=request.user, parada=parada)
+
+        if created:
+            serializer = ParadaFavoritaSerializer(favorito)
+            return Response({'favorito': True, 'detalle': serializer.data})
+
+        favorito.delete()
+        return Response({'favorito': False})
+
+    @action(detail=False, methods=['get'], url_path='favoritas')
+    def favoritas(self, request):
+        """Listado de paradas favoritas del usuario"""
+        favoritos = ParadaFavorita.objects.filter(usuario=request.user).select_related('parada')
+        serializer = ParadaFavoritaSerializer(favoritos, many=True)
         return Response(serializer.data)
 
 
@@ -238,3 +327,46 @@ class RutaParadaViewSet(viewsets.ModelViewSet):
     def get_queryset(self):
         """Optimizar queries"""
         return RutaParada.objects.select_related('ruta', 'parada').order_by('ruta', 'orden')
+
+
+class ParadaEstadisticaViewSet(viewsets.ModelViewSet):
+    """Gestión del histórico de estadísticas por parada"""
+    queryset = ParadaEstadistica.objects.all().select_related('parada')
+    serializer_class = ParadaEstadisticaSerializer
+    permission_classes = [IsAuthenticated]
+    filter_backends = [DjangoFilterBackend]
+    filterset_fields = ['parada', 'fecha']
+    ordering = ['-fecha']
+
+
+class ParadaFavoritaViewSet(viewsets.ModelViewSet):
+    """Gestión de paradas favoritas del usuario"""
+    serializer_class = ParadaFavoritaSerializer
+    permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        return ParadaFavorita.objects.filter(usuario=self.request.user).select_related('parada')
+
+    def perform_create(self, serializer):
+        serializer.save(usuario=self.request.user)
+
+
+class NotificacionViewSet(viewsets.ModelViewSet):
+    """API para gestionar notificaciones enviadas a usuarios"""
+    serializer_class = NotificacionSerializer
+    permission_classes = [IsAuthenticated]
+    filter_backends = [DjangoFilterBackend]
+    filterset_fields = ['estado', 'tipo', 'parada']
+
+    def get_queryset(self):
+        qs = Notificacion.objects.select_related('usuario', 'parada', 'bus')
+        user = self.request.user
+        if user.is_staff or getattr(user, 'rol', '') == 'ADMIN':
+            return qs
+        return qs.filter(usuario=user)
+
+    def perform_create(self, serializer):
+        usuario = serializer.validated_data.get('usuario') or self.request.user
+        if not (self.request.user.is_staff or getattr(self.request.user, 'rol', '') == 'ADMIN'):
+            usuario = self.request.user
+        serializer.save(usuario=usuario)

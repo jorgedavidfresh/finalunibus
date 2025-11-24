@@ -38,15 +38,15 @@ cambiar_rol_conductor.short_description = "Cambiar rol a Conductor"
 @admin.register(Usuario)
 class UsuarioAdmin(UserAdmin):
     model = Usuario
-    list_display = ('email', 'username', 'rol', 'is_staff', 'is_active', 'date_joined')
-    list_filter = ('rol', 'is_staff', 'is_active', 'date_joined')
+    list_display = ('email', 'username', 'rol', 'parada_favorita', 'notificar_antes_min', 'is_staff', 'is_active', 'date_joined')
+    list_filter = ('rol', 'is_staff', 'is_active', 'date_joined', 'parada_favorita')
     search_fields = ('email', 'username', 'nombre')
     ordering = ('email',)
     actions = [cambiar_rol_estudiante, cambiar_rol_administrador, cambiar_rol_conductor]
 
     fieldsets = (
         (None, {'fields': ('username', 'email', 'password')}),
-        ('Información personal', {'fields': ('nombre',)}),
+        ('Información personal', {'fields': ('nombre', 'parada_favorita', 'notificar_antes_min')}),
         ('Rol y permisos', {'fields': ('rol', 'is_staff', 'is_active', 'groups', 'user_permissions')}),
         ('Fechas importantes', {'fields': ('last_login', 'date_joined'), 'classes': ('collapse',)}),
     )

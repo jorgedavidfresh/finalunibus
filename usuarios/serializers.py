@@ -5,14 +5,16 @@ from .models import Usuario
 
 class UsuarioSerializer(serializers.ModelSerializer):
     """Serializer para usuarios"""
+    parada_favorita_nombre = serializers.CharField(source='parada_favorita.nombre', read_only=True)
 
     class Meta:
         model = Usuario
         fields = [
             'id', 'username', 'email', 'nombre', 'first_name', 'last_name',
-            'rol', 'is_active', 'date_joined'
+            'rol', 'is_active', 'date_joined', 'parada_favorita',
+            'parada_favorita_nombre', 'notificar_antes_min'
         ]
-        read_only_fields = ['id', 'date_joined']
+        read_only_fields = ['id', 'date_joined', 'parada_favorita_nombre']
 
 
 class UsuarioCreateSerializer(serializers.ModelSerializer):
@@ -24,7 +26,8 @@ class UsuarioCreateSerializer(serializers.ModelSerializer):
         model = Usuario
         fields = [
             'username', 'email', 'nombre', 'first_name', 'last_name',
-            'rol', 'password', 'password_confirm'
+            'rol', 'password', 'password_confirm', 'parada_favorita',
+            'notificar_antes_min'
         ]
 
     def validate(self, data):
@@ -45,7 +48,7 @@ class UsuarioUpdateSerializer(serializers.ModelSerializer):
         model = Usuario
         fields = [
             'username', 'email', 'nombre', 'first_name', 'last_name',
-            'rol', 'is_active'
+            'rol', 'is_active', 'parada_favorita', 'notificar_antes_min'
         ]
 
 
@@ -90,3 +93,12 @@ class ChangePasswordSerializer(serializers.Serializer):
         if data['new_password'] != data['new_password_confirm']:
             raise serializers.ValidationError("Las nuevas contraseñas no coinciden")
         return data
+
+
+class UsuarioFavoriteStopSerializer(serializers.ModelSerializer):
+    """Serializer para gestionar parada favorita del usuario"""
+    parada_favorita_nombre = serializers.CharField(source='parada_favorita.nombre', read_only=True)
+
+    class Meta:
+        model = Usuario
+        fields = ['parada_favorita', 'parada_favorita_nombre', 'notificar_antes_min']

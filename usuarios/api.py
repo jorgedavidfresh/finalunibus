@@ -8,7 +8,7 @@ from django_filters.rest_framework import DjangoFilterBackend
 from .models import Usuario
 from .serializers import (
     UsuarioSerializer, UsuarioCreateSerializer, UsuarioUpdateSerializer,
-    LoginSerializer, ChangePasswordSerializer
+    LoginSerializer, ChangePasswordSerializer, UsuarioFavoriteStopSerializer
 )
 
 
@@ -83,3 +83,12 @@ class LoginView(TokenObtainPairView):
                 'user': UsuarioSerializer(user).data
             })
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+
+class FavoriteStopView(generics.RetrieveUpdateAPIView):
+    """Permite a cualquier usuario configurar su parada favorita"""
+    serializer_class = UsuarioFavoriteStopSerializer
+    permission_classes = [IsAuthenticated]
+
+    def get_object(self):
+        return self.request.user

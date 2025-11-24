@@ -5,7 +5,8 @@ Uso: python manage.py load_sample_data
 
 from django.core.management.base import BaseCommand
 from django.contrib.auth import get_user_model
-from rutas.models import Ruta, Parada, RutaParada
+from django.utils import timezone
+from rutas.models import Ruta, Parada, RutaParada, ParadaEstadistica, ParadaFavorita
 from buses.models import Bus, UbicacionBus
 from datetime import datetime, timedelta
 import random
@@ -20,7 +21,7 @@ class Command(BaseCommand):
         
         # Crear usuarios
         self.stdout.write('👥 Creando usuarios...')
-        admin_user, _ = User.objects.get_or_create(
+        admin_user, _ = User.objects.update_or_create(
             email='admin@unibus.edu.co',
             defaults={
                 'username': 'admin',
@@ -33,7 +34,7 @@ class Command(BaseCommand):
         admin_user.set_password('admin123')
         admin_user.save()
         
-        conductor1, _ = User.objects.get_or_create(
+        conductor1, _ = User.objects.update_or_create(
             email='conductor1@unibus.edu.co',
             defaults={
                 'username': 'conductor1',
@@ -44,7 +45,7 @@ class Command(BaseCommand):
         conductor1.set_password('conductor123')
         conductor1.save()
         
-        conductor2, _ = User.objects.get_or_create(
+        conductor2, _ = User.objects.update_or_create(
             email='conductor2@unibus.edu.co',
             defaults={
                 'username': 'conductor2',
@@ -55,29 +56,161 @@ class Command(BaseCommand):
         conductor2.set_password('conductor123')
         conductor2.save()
         
-        # Crear paradas (coordenadas de Bogotá)
-        self.stdout.write('📍 Creando paradas...')
+        # Crear paradas enriquecidas (Bogotá)
+        self.stdout.write('📍 Creando paradas con metadatos...')
         paradas_data = [
-            {'nombre': 'Universidad Nacional', 'lat': 4.6370, 'lng': -74.0840},
-            {'nombre': 'Portal Norte', 'lat': 4.7500, 'lng': -74.0833},
-            {'nombre': 'Centro Comercial Santafé', 'lat': 4.6533, 'lng': -74.0836},
-            {'nombre': 'Estación TransMilenio Calle 100', 'lat': 4.6811, 'lng': -74.0556},
-            {'nombre': 'Parque Simón Bolívar', 'lat': 4.6500, 'lng': -74.0833},
-            {'nombre': 'Museo Nacional', 'lat': 4.6167, 'lng': -74.0667},
-            {'nombre': 'Plaza de Bolívar', 'lat': 4.5981, 'lng': -74.0758},
-            {'nombre': 'Estación de la Sabana', 'lat': 4.6500, 'lng': -74.0833},
+            {
+                'nombre': 'Universidad Nacional',
+                'lat': 4.6370,
+                'lng': -74.0840,
+                'direccion': 'Cra 45 #26-85',
+                'zona': 'Teusaquillo',
+                'tipo': 'intercambio',
+                'prioridad': 'principal',
+                'estado': 'activa',
+                'accesible': True,
+                'descripcion': 'Parada principal con conexión universitaria.',
+                'amenidades': {'techo': True, 'iluminacion': True, 'banca': True, 'accesible': True, 'seguridad': True},
+            },
+            {
+                'nombre': 'Portal Norte',
+                'lat': 4.7500,
+                'lng': -74.0833,
+                'direccion': 'Autopista Norte #175',
+                'zona': 'Usaquén',
+                'tipo': 'terminal',
+                'prioridad': 'principal',
+                'estado': 'activa',
+                'accesible': True,
+                'descripcion': 'Terminal con integración al portal.',
+                'amenidades': {'techo': True, 'iluminacion': True, 'banca': True, 'accesible': True, 'seguridad': True},
+            },
+            {
+                'nombre': 'Centro Comercial Santafé',
+                'lat': 4.6533,
+                'lng': -74.0836,
+                'direccion': 'Autopista Norte #185-05',
+                'zona': 'Usaquén',
+                'tipo': 'normal',
+                'prioridad': 'secundaria',
+                'estado': 'activa',
+                'accesible': True,
+                'descripcion': 'Parada comercial concurrida.',
+                'amenidades': {'techo': True, 'iluminacion': True, 'banca': False, 'accesible': True, 'seguridad': True},
+            },
+            {
+                'nombre': 'Estación TransMilenio Calle 100',
+                'lat': 4.6811,
+                'lng': -74.0556,
+                'direccion': 'Autopista Norte con Calle 100',
+                'zona': 'Chicó',
+                'tipo': 'expreso',
+                'prioridad': 'principal',
+                'estado': 'activa',
+                'accesible': True,
+                'descripcion': 'Conecta servicios expresos.',
+                'amenidades': {'techo': True, 'iluminacion': True, 'banca': True, 'accesible': True, 'seguridad': True},
+            },
+            {
+                'nombre': 'Parque Simón Bolívar',
+                'lat': 4.6500,
+                'lng': -74.0833,
+                'direccion': 'Av. Calle 63 #45-60',
+                'zona': 'Barrios Unidos',
+                'tipo': 'normal',
+                'prioridad': 'secundaria',
+                'estado': 'mantenimiento',
+                'accesible': False,
+                'descripcion': 'Parada turística junto al parque.',
+                'amenidades': {'techo': False, 'iluminacion': True, 'banca': False, 'accesible': False, 'seguridad': True},
+            },
+            {
+                'nombre': 'Museo Nacional',
+                'lat': 4.6167,
+                'lng': -74.0667,
+                'direccion': 'Cra 7 #28-66',
+                'zona': 'Santa Fe',
+                'tipo': 'normal',
+                'prioridad': 'secundaria',
+                'estado': 'activa',
+                'accesible': True,
+                'descripcion': 'Parada turística frente al museo.',
+                'amenidades': {'techo': True, 'iluminacion': True, 'banca': False, 'accesible': True, 'seguridad': True},
+            },
+            {
+                'nombre': 'Plaza de Bolívar',
+                'lat': 4.5981,
+                'lng': -74.0758,
+                'direccion': 'Cra 8 #10-65',
+                'zona': 'La Candelaria',
+                'tipo': 'intercambio',
+                'prioridad': 'principal',
+                'estado': 'activa',
+                'accesible': True,
+                'descripcion': 'Centro histórico de la ciudad.',
+                'amenidades': {'techo': True, 'iluminacion': True, 'banca': True, 'accesible': True, 'seguridad': True},
+            },
+            {
+                'nombre': 'Estación de la Sabana',
+                'lat': 4.6500,
+                'lng': -74.0833,
+                'direccion': 'Cra 22 #17-18',
+                'zona': 'Los Mártires',
+                'tipo': 'terminal',
+                'prioridad': 'secundaria',
+                'estado': 'activa',
+                'accesible': False,
+                'descripcion': 'Enlace con buses intermunicipales.',
+                'amenidades': {'techo': True, 'iluminacion': True, 'banca': True, 'accesible': False, 'seguridad': True},
+            },
         ]
         
         paradas = []
-        for p_data in paradas_data:
-            parada, _ = Parada.objects.get_or_create(
+        for idx, p_data in enumerate(paradas_data, start=1):
+            defaults = {
+                'codigo': p_data.get('codigo') or f"P-{idx:03d}",
+                'descripcion': p_data.get('descripcion') or f"Parada ubicada en {p_data['zona']}",
+                'direccion': p_data['direccion'],
+                'zona': p_data['zona'],
+                'latitud': p_data['lat'],
+                'longitud': p_data['lng'],
+                'tipo': p_data['tipo'],
+                'estado': p_data.get('estado', 'activa'),
+                'prioridad': p_data.get('prioridad', 'secundaria'),
+                'amenidades': p_data['amenidades'],
+                'tiempo_estimado': p_data.get('tiempo_estimado', random.randint(2, 6)),
+                'tiempo_espera_promedio': p_data.get('tiempo_espera_promedio', random.randint(180, 420)),
+                'activa': p_data.get('estado', 'activa') == 'activa',
+                'accesible': p_data.get('accesible', True),
+            }
+            parada, _ = Parada.objects.update_or_create(
                 nombre=p_data['nombre'],
-                defaults={
-                    'latitud': p_data['lat'],
-                    'longitud': p_data['lng']
-                }
+                defaults=defaults
             )
             paradas.append(parada)
+
+        self.stdout.write('📊 Generando estadísticas de paradas...')
+        hoy = timezone.now().date()
+        for parada in paradas:
+            base_wait = parada.tiempo_espera_promedio or random.randint(200, 420)
+            for day in range(5):
+                fecha = hoy - timedelta(days=day)
+                ParadaEstadistica.objects.update_or_create(
+                    parada=parada,
+                    fecha=fecha,
+                    defaults={
+                        'tiempo_espera_promedio': max(60, base_wait + random.randint(-45, 45)),
+                        'pasajeros_promedio': random.randint(60, 220),
+                        'incidencias': random.randint(0, 2),
+                    }
+                )
+
+        self.stdout.write('⭐ Marcando paradas favoritas...')
+        favoritos_admin = paradas[:3]
+        for parada in favoritos_admin:
+            ParadaFavorita.objects.get_or_create(usuario=admin_user, parada=parada)
+        for parada in paradas[::2][:2]:
+            ParadaFavorita.objects.get_or_create(usuario=conductor1, parada=parada)
         
         # Crear rutas
         self.stdout.write('🗺️  Creando rutas...')
@@ -93,10 +226,15 @@ class Command(BaseCommand):
         # Asignar paradas a ruta 1
         ruta1_paradas = [paradas[1], paradas[2], paradas[0]]
         for idx, parada in enumerate(ruta1_paradas):
-            RutaParada.objects.get_or_create(
+            hora_programada = (datetime.strptime('06:00', '%H:%M') + timedelta(minutes=idx * 12)).time()
+            RutaParada.objects.update_or_create(
                 ruta=ruta1,
                 parada=parada,
-                defaults={'orden': idx + 1}
+                defaults={
+                    'orden': idx + 1,
+                    'hora_programada': hora_programada,
+                    'tiempo_hacia_siguiente': random.randint(6, 14)
+                }
             )
         
         ruta2, _ = Ruta.objects.get_or_create(
@@ -110,10 +248,15 @@ class Command(BaseCommand):
         
         ruta2_paradas = [paradas[6], paradas[5], paradas[0]]
         for idx, parada in enumerate(ruta2_paradas):
-            RutaParada.objects.get_or_create(
+            hora_programada = (datetime.strptime('06:10', '%H:%M') + timedelta(minutes=idx * 10)).time()
+            RutaParada.objects.update_or_create(
                 ruta=ruta2,
                 parada=parada,
-                defaults={'orden': idx + 1}
+                defaults={
+                    'orden': idx + 1,
+                    'hora_programada': hora_programada,
+                    'tiempo_hacia_siguiente': random.randint(5, 12)
+                }
             )
         
         ruta3, _ = Ruta.objects.get_or_create(
@@ -127,10 +270,15 @@ class Command(BaseCommand):
         
         ruta3_paradas = [paradas[1], paradas[3], paradas[4], paradas[0], paradas[5], paradas[6]]
         for idx, parada in enumerate(ruta3_paradas):
-            RutaParada.objects.get_or_create(
+            hora_programada = (datetime.strptime('05:50', '%H:%M') + timedelta(minutes=idx * 15)).time()
+            RutaParada.objects.update_or_create(
                 ruta=ruta3,
                 parada=parada,
-                defaults={'orden': idx + 1}
+                defaults={
+                    'orden': idx + 1,
+                    'hora_programada': hora_programada,
+                    'tiempo_hacia_siguiente': random.randint(7, 16)
+                }
             )
         
         # Crear buses
@@ -211,4 +359,5 @@ class Command(BaseCommand):
         self.stdout.write('   Admin: admin@unibus.edu.co / admin123')
         self.stdout.write('   Conductor 1: conductor1@unibus.edu.co / conductor123')
         self.stdout.write('   Conductor 2: conductor2@unibus.edu.co / conductor123')
+
 
